@@ -1,0 +1,27 @@
+ballistic-geom3d-jdk25
+Design and implement a practical JDK 25 2D and 3D geometry library for ballistic trajectory lines and 2D/3D shapes (point, line, rectangle, polygon, circle, ellipse, sector, extruded prisms, sphere, hemisphere) with intersection and endpoint containment checks, using flat-plane approximations within 50km and geographic unit conversions. Use when designing, structuring, writing, reviewing, or extending the JDK 25 geometry library.
+
+Instructions
+ballistic-geom3d-jdk25
+Summary
+Guide design and implementation of a practical JDK 25 geometry library that tests ballistic trajectory lines against 2D and 3D shapes and checks trajectory endpoints against shape containment. Prioritize pragmatic engineering accuracy, clear separation between geographic inputs/outputs and flat-plane geometric math within 50km, and extensibility for ranges of 50km or more.
+
+When to Use
+Designing packages, types, records, sealed hierarchies, or public APIs for the JDK 25 geometry library.
+Implementing or reviewing 2D shapes (point, line, rectangle, polygon, circle, ellipse, sector) or 3D shapes (prisms extruded from 2D base shapes, sphere, hemisphere).
+Implementing ballistic line-vs-shape intersection tests or trajectory endpoint inside/outside checks.
+Mapping geographic inputs into local geometry coordinates or converting results back to geographic units within the 50km flat-plane regime.
+Planning or extending behavior for distances of 50km or greater.
+Steps
+Separate geographic coordinate conversion from core geometric computation. Keep core geometry math in local metric coordinates without modeling Earth rotation, curvature, or gravity.
+Enforce the 50km range boundary explicitly. Use flat-plane geometry for distances within 50km, and isolate range-handling hooks so 50km or greater support can be added later without rewriting core shape or test APIs.
+Model 2D primitives clearly first: point, line, rectangle, polygon, circle, ellipse, and sector. Define consistent conventions for angles, winding, and bounds.
+Build 3D shapes consistently from those primitives: vertical or directional extrusions (prisms) using the 2D shapes as base profiles, plus sphere and hemisphere.
+Implement two primary query families: intersection between a ballistic trajectory line or segment and 2D/3D shapes, and inside/outside containment of the trajectory endpoint against 2D/3D shapes.
+Apply JDK 25 features cleanly where they improve clarity and safety, such as immutable records for value types, sealed interfaces for closed shape or result sets, and pattern matching.
+Verify with unit tests covering boundary cases, degenerate geometry, and realistic approximate accuracy rather than over-engineered academic edge cases.
+Gotchas
+Do not introduce Earth curvature, Coriolis or rotation effects, or gravitational ballistics into core geometry calculations.
+Do not hardcode 50km assumptions invisibly inside every formula; keep range policy explicit so 50km or greater extensions plug in cleanly.
+Watch out for sector angular wrap-around, non-convex polygon winding, ellipse aspect ratios, and prism height or cap boundaries when checking intersection and endpoint containment.
+Keep accuracy pragmatic and readable rather than chasing academic complexity that slows down maintenance.
