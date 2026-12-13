@@ -1,27 +1,39 @@
-ballistic-geom3d-jdk25
-Design and implement a practical JDK 25 2D and 3D geometry library for ballistic trajectory lines and 2D/3D shapes (point, line, rectangle, polygon, circle, ellipse, sector, extruded prisms, sphere, hemisphere) with intersection and endpoint containment checks, using flat-plane approximations within 50km and geographic unit conversions. Use when designing, structuring, writing, reviewing, or extending the JDK 25 geometry library.
+---
+name: ballistic-geom3d-jdk25
+description: JDK 25 向けの2D・3D幾何演算ライブラリの設計・実装・レビュー・拡張を支援するスキル。弾道線（ballistic trajectory line / segment）と2D図形（point, line, rectangle, polygon, circle, ellipse, sector）および3D図形（2D底面からの押し出しプリズム extruded prisms, sphere, hemisphere）の交差判定（intersection）と終点包含判定（endpoint containment）を扱い、50km以内（<= 50km）の平面近似（flat-plane approximation）、地理座標変換（geographic unit conversion）、日本語Javadocコメント（Japanese Javadoc）を組み合わせる。
+---
 
-Instructions
-ballistic-geom3d-jdk25
-Summary
-Guide design and implementation of a practical JDK 25 geometry library that tests ballistic trajectory lines against 2D and 3D shapes and checks trajectory endpoints against shape containment. Prioritize pragmatic engineering accuracy, clear separation between geographic inputs/outputs and flat-plane geometric math within 50km, and extensibility for ranges of 50km or more.
+# ballistic-geom3d-jdk25
 
-When to Use
-Designing packages, types, records, sealed hierarchies, or public APIs for the JDK 25 geometry library.
-Implementing or reviewing 2D shapes (point, line, rectangle, polygon, circle, ellipse, sector) or 3D shapes (prisms extruded from 2D base shapes, sphere, hemisphere).
-Implementing ballistic line-vs-shape intersection tests or trajectory endpoint inside/outside checks.
-Mapping geographic inputs into local geometry coordinates or converting results back to geographic units within the 50km flat-plane regime.
-Planning or extending behavior for distances of 50km or greater.
-Steps
-Separate geographic coordinate conversion from core geometric computation. Keep core geometry math in local metric coordinates without modeling Earth rotation, curvature, or gravity.
-Enforce the 50km range boundary explicitly. Use flat-plane geometry for distances within 50km, and isolate range-handling hooks so 50km or greater support can be added later without rewriting core shape or test APIs.
-Model 2D primitives clearly first: point, line, rectangle, polygon, circle, ellipse, and sector. Define consistent conventions for angles, winding, and bounds.
-Build 3D shapes consistently from those primitives: vertical or directional extrusions (prisms) using the 2D shapes as base profiles, plus sphere and hemisphere.
-Implement two primary query families: intersection between a ballistic trajectory line or segment and 2D/3D shapes, and inside/outside containment of the trajectory endpoint against 2D/3D shapes.
-Apply JDK 25 features cleanly where they improve clarity and safety, such as immutable records for value types, sealed interfaces for closed shape or result sets, and pattern matching.
-Verify with unit tests covering boundary cases, degenerate geometry, and realistic approximate accuracy rather than over-engineered academic edge cases.
-Gotchas
-Do not introduce Earth curvature, Coriolis or rotation effects, or gravitational ballistics into core geometry calculations.
-Do not hardcode 50km assumptions invisibly inside every formula; keep range policy explicit so 50km or greater extensions plug in cleanly.
-Watch out for sector angular wrap-around, non-convex polygon winding, ellipse aspect ratios, and prism height or cap boundaries when checking intersection and endpoint containment.
-Keep accuracy pragmatic and readable rather than chasing academic complexity that slows down maintenance.
+## 概要（Summary）
+
+弾道線（`BallisticTrajectory` / `Segment3D`）と2D・3D図形（`Shape2D` / `Shape3D`）の交差判定（`IntersectionResult`）および終点包含判定（`Containment`）を行う、JDK 25 向けの実用的な幾何ライブラリの設計と実装をガイドする。
+
+過剰な学術的厳密さよりも保守しやすい実用精度を重視し、地理座標の入出力変換（geographic coordinate conversion）と `50km` 以内（`<= 50,000m`）のローカル平面座標計算（local planar / metric coordinates）を明確に分離する。あわせて、`50km` 超（`> 50km`）へ拡張しやすい構成と、読みやすい日本語 Javadoc（`/** ... */`）を維持する。
+
+## 実装・設計の手順（Steps）
+
+1. **地理座標変換とコア幾何計算の分離（Separate geographic conversion from core math）**
+   地理座標（緯度・経度・高度など）の変換と、ローカル直交座標系（local metric coordinates）での幾何演算を分離する。コア幾何計算には地球自転・コリオリ力（Coriolis effect）・地球曲率（Earth curvature）・重力弾道シミュレーション（gravitational ballistics）を持ち込まない。
+2. **50km 射程境界の明示（Enforce the 50km range boundary explicitly）**
+   `50km` 以内（`<= 50,000m`）では平面近似（flat-plane approximation）を用いる。射程ポリシー（`RangePolicy`）や境界チェックを明示的に分離し、後から `50km` 超（`> 50km`）の扱いを追加するときに既存の図形APIやテストを大きく書き換えないで済むようにする。
+3. **2D プリミティブの定義（Model 2D primitives first）**
+   2D図形（`Shape2D`）として、`point`、`line`、`rectangle`、`polygon`、`circle`、`ellipse`、`sector` を明確にモデル化する。角度の基準・向き（angle convention）、頂点順序（winding order）、境界・範囲（bounds）の規約を統一する。2D判定（`intersect2D` / `containsEndpoint2D`）では `Z` 座標を無視した水平面（`XY` plane）投影で扱う。
+4. **2D からの 3D 図形構築（Build 3D shapes consistently from 2D primitives）**
+   2D図形をベース断面（base profile）とした押し出しプリズム（extruded prisms / `Prism3D`）に加え、球（`Sphere3D`）と半球（`Hemisphere3D`）を整合的に定義する。高さや底面・上面キャップ（cap / height bounds）の境界条件を明確にする。
+5. **2つの主要クエリの実装（Implement core intersection and containment queries）**
+   弾道線または線分（`BallisticTrajectory` / `Segment3D`）と2D・3D図形の交差判定（`intersect` / `intersect2D` → `Hit` / `Miss`、区間パラメータ `t` in `[0.0, 1.0]`、侵入点 `entryPoint`、貫通時の離脱点 `exitPoint`）と、終点包含判定（`containsEndpoint` / `containsEndpoint2D` → `INSIDE` / `ON_BOUNDARY` / `OUTSIDE`、許容誤差 `Tolerance`）を実装する。
+6. **JDK 25 機能の活用（Apply JDK 25 features cleanly）**
+   値オブジェクトには不変の `record`、閉じた図形・判定結果の階層には `sealed interface`（`permits`）、分岐には `switch` パターンマッチング（pattern matching）を活用し、安全性と可読性を高める。
+7. **日本語コメントと Javadoc の付与（Write Japanese comments and Javadoc）**
+   型（`class` / `record` / `interface` / `enum`）や主要メソッドには日本語の Javadoc（`/** ... */`）を付与し、必要に応じて `@param`、`@return`、`@throws` を記載する。行内コメントではコードの単なる言い換えではなく、前提条件・単位・境界条件の理由を簡潔に説明する。
+8. **ユニットテストによる検証（Verify with unit tests）**
+   JUnit 5 を用いて、境界値（boundary cases）、縮退図形（degenerate geometry：長さ `0` の線分、点列不足など）、折れ線区間、許容誤差（`Tolerance`）、射程境界（`50km` 付近）を含む実用的なテストを整備する。
+
+## 注意点・落とし穴（Gotchas）
+
+* **物理・地球モデルの混入禁止：** コア幾何計算に地球曲率・地球回転・重力弾道モデルを入れない。
+* **50km 前提の暗黙ハードコード禁止：** `50km`（`50,000m`）の前提を各計算式にべた書きせず、ポリシーや境界条件として明示し、`> 50km` 拡張の余地を残す。
+* **幾何境界の抜け漏れ注意：** 扇形（`Sector2D`）の角度折り返し（angular wrap-around）、非凸多角形（non-convex `Polygon2D`）の頂点順と辺・頂点上の扱い、楕円（`Ellipse2D`）の軸比・回転角（`rotationRad`）、プリズム（`Prism3D`）の高さ・上下端面境界、半球（`Hemisphere3D`）の法線向き・切断平面境界に注意する。
+* **コメントの質と形式：** APIや型の説明は通常のコメントではなく日本語 Javadoc（`/** ... */`）を用い、自明な構文説明よりも「なぜその条件か」「境界をどう扱うか」を優先する。
+* **過度な複雑化の回避：** メンテナンス性を損なう過大な学術的複雑さよりも、現実世界で分かりやすく扱いやすい実用精度を優先する。
